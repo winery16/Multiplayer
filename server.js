@@ -16,7 +16,7 @@ function getRoom(code){let r=rooms.get(code);if(!r)rooms.set(code,r={t:.15,day:1
 const send=(ws,msg)=>{if(ws.readyState===1)ws.send(JSON.stringify(msg))};
 const all=(r,msg)=>r.players.forEach(ws=>send(ws,msg));
 
-function step(r,dt){r.t+=dt/120;if(r.t>=1){r.t=0;r.day++}const night=r.t>.6;
+function step(r,dt){r.t+=dt/1440;if(r.t>=1){r.t=0;r.day++}const night=r.t>.6;
 r.plots.forEach(p=>{if(p.s===2&&p.w&&p.g<1)p.g=Math.min(1,p.g+dt/(GROW[p.k]||30)*(p.f===1?1.5:1))});
 if(!night){r.foes=[];return}
 if((r.spawn-=dt)<0&&r.foes.length<2){r.spawn=20;const g=Math.random()*5|0;r.foes.push({id:nextFoe++,x:Math.random()<.5?60:1140,y:300+Math.random()*700,g,hp:[3,3,6,2,10][g]})}
