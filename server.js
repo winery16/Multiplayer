@@ -1,15 +1,45 @@
 const http=require('http'),fs=require('fs'),path=require('path'),{WebSocketServer}=require('ws');
-const server=http.createServer((req,res)=>{if(req.url.split('?')[0]!=='/'&&req.url!=='/index.html'){res.writeHead(404);return res.end('not found')}
+const server=http.createServer((req,res)=>{const u=req.url.split('?')[0];if(u!=='/'&&u!=='/index.html'){res.writeHead(404);return res.end('not found')}
 res.writeHead(200,{'content-type':'text/html; charset=utf-8'});fs.createReadStream(path.join(__dirname,'index.html')).pipe(res)});
-const wss=new WebSocketServer({server,maxPayload:1024}),players=new Map();let nextId=1;
+const wss=new WebSocketServer({server,maxPayload:1024});let nextId=1,nextFoe=1;
 const num=(v,min,max)=>Number.isFinite(v)?Math.max(min,Math.min(max,v)):0,text=(v,n)=>String(v??'').replace(/[\u0000-\u001f]/g,'').slice(0,n);
-const send=(room,msg)=>{const s=JSON.stringify(msg);wss.clients.forEach(c=>{if(c.readyState===1&&c.room===room)c.send(s)})};
-wss.on('connection',(ws,req)=>{ws.room=(new URL(req.url,'http://x').searchParams.get('room')||'').toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,8)||'PUBLIC';if(players.size>=30)return ws.close(1013,'full');const id=nextId++;let lastChat=0,count=0;ws.alive=true;
+const P=i=>({x:400+i%5*84,y:560+Math.floor(i/5)*84}),dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+
+// ---- โลกของแต่ละห้อง: เซิร์ฟเวอร์เป็นผู้คำนวณทั้งหมด ----
+const rooms=new Map();
+function getRoom(code){let r=rooms.get(code);if(!r)rooms.set(code,r={t:.15,day:1,spawn:3,foes:[],plots:Array.from({length:20},()=>({s:0,k:0,g:0,w:0})),players:new Set(),empty:0});return r}
+const send=(ws,msg)=>{if(ws.readyState===1)ws.send(JSON.stringify(msg))};
+const all=(r,msg)=>r.players.forEach(ws=>send(ws,msg));
+
+function step(r,dt){r.t+=dt/120;if(r.t>=1){r.t=0;r.day++}const night=r.t>.6;
+r.plots.forEach(p=>{if(p.s===2&&p.w&&p.g<1)p.g=Math.min(1,p.g+dt/(p.k?40:20))});
+if(!night){r.foes=[];return}
+if((r.spawn-=dt)<0&&r.foes.length<4){r.spawn=6;r.foes.push({id:nextFoe++,x:Math.random()<.5?60:1140,y:300+Math.random()*700,g:Math.random()<.5,hp:3})}
+r.foes.forEach(f=>{const goal={x:570,y:686},d=dist(f,goal);if(d>20){f.x+=(goal.x-f.x)/d*35*dt;f.y+=(goal.y-f.y)/d*35*dt}
+if(!f.g)r.plots.forEach((p,i)=>{if(p.s===2&&dist(P(i),f)<35){p.s=1;p.w=0;p.g=0;all(r,{t:'ate'})}})})}
+
+// ---- คำสั่งจากผู้เล่น: ตรวจระยะและความถี่ก่อนทุกครั้ง ----
+function farmAct(ws,r,m){const me=ws.data,i=m.i;if(!Number.isInteger(i)||i<0||i>19||me.area!=='farm'||dist(me,P(i))>110)return;const p=r.plots[i];
+if(p.s===0)p.s=1;else if(p.s===1){if(!m.pay)return;p.s=2;p.k=m.k===1?1:0;p.g=0;p.w=0;send(ws,{t:'got',what:'plant',k:p.k})}
+else if(p.g>=1){send(ws,{t:'got',what:'harvest',k:p.k});p.s=1;p.w=0;p.g=0}else p.w=1}
+function hit(ws,r,m){const f=r.foes.find(f=>f.id===m.id),me=ws.data;if(!f||me.area!=='farm'||dist(me,f)>170)return;
+f.hp-=num(m.atk,1,10)|0;const d=dist(f,me)||1;f.x+=(f.x-me.x)/d*30;f.y+=(f.y-me.y)/d*30;
+if(f.hp<=0){r.foes=r.foes.filter(x=>x!==f);send(ws,{t:'got',what:'kill'})}}
+
+wss.on('connection',(ws,req)=>{if(wss.clients.size>60)return ws.close(1013,'full');
+const code=(new URL(req.url,'http://x').searchParams.get('room')||'').toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,8)||'PUBLIC';
+if(!rooms.has(code)&&rooms.size>=200)return ws.close(1013,'full');
+const r=getRoom(code),id=nextId++;r.players.add(ws);ws.alive=true;let count=0,lastChat=0,lastAct=0,lastHit=0;
 const reset=setInterval(()=>count=0,1000);ws.on('pong',()=>ws.alive=true);
-ws.on('message',raw=>{if(++count>30)return;let m;try{m=JSON.parse(raw)}catch{return}if(!m)return;
-if(m.t==='pos')players.set(id,{room:ws.room,id,name:text(m.name,12)||'ผู้เล่น'+id,x:num(m.x,0,1200),y:num(m.y,0,31000),z:num(m.z,0,200),a:num(m.a,-10000,10000),walk:!!m.walk,area:['farm','road','house'].includes(m.area)?m.area:'farm'});
-if(m.t==='chat'&&Date.now()-lastChat>800){lastChat=Date.now();const msg=text(m.msg,80);if(msg)send(ws.room,{t:'chat',name:players.get(id)?.name||'ผู้เล่น'+id,msg})}});
-ws.on('error',()=>{});ws.on('close',()=>{clearInterval(reset);players.delete(id)});ws.send(JSON.stringify({t:'hi',id}))});
-setInterval(()=>new Set([...wss.clients].map(c=>c.room)).forEach(room=>send(room,{t:'state',list:[...players.values()].filter(p=>p.room===room)})),100);
+ws.on('message',raw=>{if(++count>40)return;let m;try{m=JSON.parse(raw)}catch{return}if(!m)return;const now=Date.now();
+if(m.t==='pos')ws.data={id,name:text(m.name,12)||'ผู้เล่น'+id,x:num(m.x,0,1200),y:num(m.y,0,31000),z:num(m.z,0,200),a:num(m.a,-10000,10000),walk:!!m.walk,area:['farm','road','house'].includes(m.area)?m.area:'farm'};
+if(!ws.data)return;
+if(m.t==='chat'&&now-lastChat>800){lastChat=now;const msg=text(m.msg,80);if(msg)all(r,{t:'chat',name:ws.data.name,msg})}
+if(m.t==='act'&&now-lastAct>250){lastAct=now;farmAct(ws,r,m)}
+if(m.t==='hit'&&now-lastHit>280){lastHit=now;hit(ws,r,m)}});
+ws.on('error',()=>{});ws.on('close',()=>{clearInterval(reset);r.players.delete(ws)});send(ws,{t:'hi',id})});
+
+setInterval(()=>rooms.forEach((r,code)=>{if(!r.players.size){r.empty+=.1;if(r.empty>3600)rooms.delete(code);return}r.empty=0;step(r,.1);
+all(r,{t:'state',list:[...r.players].map(ws=>ws.data).filter(Boolean),w:{t:r.t,day:r.day,plots:r.plots,foes:r.foes}})}),100);
 setInterval(()=>wss.clients.forEach(c=>{if(!c.alive)return c.terminate();c.alive=false;c.ping()}),30000);
 server.listen(process.env.PORT||3000,'0.0.0.0',()=>console.log('ready'));
