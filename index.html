@@ -125,7 +125,8 @@ const k=f===1?1:f===2?-1:0;if(s){r(13-k*3,25,4,f?5:6,'#2c4474');r(16+k*3,25,4,6,
 const $=i=>document.getElementById(i),say=t=>$('msg').textContent=t,cv=$('cv'),gc=document.createElement('canvas'),I={};let x=(gc.width=1200,gc.height=1100,gc.getContext('2d'));
 'table,stall,stallF,stallV,bed,chair,house,tree1,tree2,daisy,daisy2,rose,rose2,tulipP,tulipY,tulipP2,grass,grass2,bush,bush2,fence,lamp,rocks,rocks2,stump,barrel,crate,hay,box,shroom,shroom2,sofa,shelf,tv,fire,plant,scare,cave,bench,well,statue,crystal'.split(',').forEach(k=>I[k]=art(k,0));
 let S={coin:30,c:[0,0],day:1,t:.15,plots:[]};
-try{const v=JSON.parse(localStorage.getItem('farm1'));if(v&&v.plots)S=v}catch(e){}
+const GO=(()=>{try{const g=JSON.parse(sessionStorage.getItem('go'));sessionStorage.removeItem('go');return g}catch(e){return null}})(),SK=i=>'farm1'+(i>1?'_'+i:''),KEY=GO?SK(GO.slot):null;let soloPlots=null;
+try{const v=JSON.parse(KEY&&localStorage.getItem(KEY));if(v&&v.plots)S=v}catch(e){}
 S.lv=S.lv||1;S.xp=S.xp||0;S.hp=S.hp||100;S.atk=S.atk||1;S.q=S.q||{t:0,n:0};
 const QS=[['เก็บเกี่ยวพืช',3,40],['ปราบมอนสเตอร์',3,60]];let hurt=0;
 function gain(n){S.xp+=n;while(S.xp>=S.lv*30){S.xp-=S.lv*30;S.lv++;S.hp=100;say('เลเวลอัป! เป็นเลเวล '+S.lv)}}
@@ -136,7 +137,7 @@ const CR=[['แครอท','🥕',4,12,20,0,0,1,'#f08028'],['ฟักทอ�
 const FT=[['ไม่ใส่ปุ๋ย',0],['ปุ๋ยเร่งโต',8],['ปุ๋ยผลดก',15]];
 function fix(){while(S.c.length<CR.length)S.c.push(0);S.fert=S.fert||[0,0];S.sel=S.sel||0;S.spr=S.spr||0;S.fish=S.fish||0}fix();
 const season=()=>Math.floor((S.day-1)/28)%4,price=k=>Math.round(CR[k][3]*(CR[k][5]===season()?1.5:1)),total=()=>S.c.reduce((a,n,k)=>a+n*price(k),0),have=()=>S.c.reduce((a,n)=>a+n,0);
-const save=()=>{S.saved=Date.now();try{localStorage.setItem('farm1',JSON.stringify(S))}catch(e){}};addEventListener('pagehide',save);
+const save=()=>{if(!KEY)return;S.saved=Date.now();try{localStorage.setItem(KEY,JSON.stringify(soloPlots?{...S,plots:soloPlots}:S))}catch(e){}};addEventListener('pagehide',save);
 const P=(i)=>({x:400+i%5*84,y:560+Math.floor(i/5)*84});
 // ภาพฉาก: [ชื่อ, x, y ฐาน, กว้าง, ลม, รัศมีชน]
 const D=[['house',600,390,420,0,130],['tree1',130,330,300,.012,45],['tree2',1060,300,240,.015,35],['tree1',100,940,260,.012,45],['tree2',1110,960,240,.015,35],
@@ -236,7 +237,7 @@ function person(px,py,z,shirt){E('#0003',px,py,22-z/12,8);const b=py-z;E('#345',
 function crop(i){const p=S.plots[i],q=P(i),g=Math.min(p.g,1);if(p.s<2)return;const r=.35+g*.65;x.save();x.translate(q.x,q.y+14);x.scale(r,r);x.rotate(Math.sin(now*2+i)*.05);
 if(g>=1&&p.k){E('#e0701c',-12,-16,16,19);E('#e0701c',12,-16,16,19);E('#f58a2a',0,-16,17,21);E('#3f8a32',0,-40,5,9)}else{E('#3f9a32',-10,-22,8,18);E('#62c648',2,-30,8,21);E('#3f9a32',12,-20,8,17);if(g>=1){x.fillStyle='#f08028';x.beginPath();x.moveTo(-13,-10);x.lineTo(13,-10);x.lineTo(0,16);x.fill()}}x.restore()}
 let last=0,tick=0;
-function loop(ms){const dt=Math.min((ms-last)/1000||0,.05);last=ms;now=ms/1000;
+function loop(ms){if(window.menuOpen){const d=ms-last;if(d<40)return requestAnimationFrame(loop);yaw+=Math.min(d,100)*.00008}const dt=Math.min((ms-last)/1000||0,.05);last=ms;now=ms/1000;
 if(!net){S.t+=dt/1440;if(S.t>=1){S.t=0;S.day++}}const night=S.t>.6;
 let ix=(keys.KeyD||0)-(keys.KeyA||0)+jx,iy=(keys.KeyS||0)-(keys.KeyW||0)+jy,mx=ix*Math.cos(yaw)+iy*Math.sin(yaw),my=iy*Math.cos(yaw)-ix*Math.sin(yaw);const l=Math.max(1,Math.hypot(mx,my));
 if(ix||iy)h.dir=Math.abs(ix)>Math.abs(iy)?(ix>0?1:3):(iy>0?0:2);
@@ -421,7 +422,7 @@ function nameTag(name){const c=document.createElement('canvas');c.width=256;c.he
 const skinCache={},COLORS=['#3f7f5a','#e2709a','#4a6ac8','#d8902c','#7a4fa3','#2f9a9a'];
 function drop(id){const o=others.get(id);if(o){sc.remove(o.b,o.tag);others.delete(id)}}
 function connect(){if(!location.protocol.startsWith('http'))return;sock=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/?room='+roomId);
-sock.onmessage=e=>{const m=JSON.parse(e.data);if(m.t==='hi')myId=m.id;if(m.t==='farm'){net=true;S.plots=m.plots;if(m.log){const d=document.createElement('div');d.textContent=m.log;$('log').append(d);while($('log').children.length>4)$('log').firstChild.remove();setTimeout(()=>d.remove(),8000)}}if(m.t==='got')got(m);if(m.t==='morning'){S.hp=100;go('house',h.x,h.y,'หลับสบาย เช้าวันใหม่แล้ว ☀️');save()}if(m.t==='ate')say('สไลม์กินพืช! กด “ตี” เพื่อไล่');if(m.w)sync(m.w);
+sock.onmessage=e=>{const m=JSON.parse(e.data);if(m.t==='hi')myId=m.id;if(m.t==='farm'){net=true;if(!soloPlots)soloPlots=S.plots;S.plots=m.plots;if(m.log){const d=document.createElement('div');d.textContent=m.log;$('log').append(d);while($('log').children.length>4)$('log').firstChild.remove();setTimeout(()=>d.remove(),8000)}}if(m.t==='got')got(m);if(m.t==='morning'){S.hp=100;go('house',h.x,h.y,'หลับสบาย เช้าวันใหม่แล้ว ☀️');save()}if(m.t==='ate')say('สไลม์กินพืช! กด “ตี” เพื่อไล่');if(m.w)sync(m.w);
 if(m.t==='chat'){const d=document.createElement('div');d.textContent=m.name+': '+m.msg;$('log').append(d);while($('log').children.length>4)$('log').firstChild.remove();setTimeout(()=>d.remove(),12000)}
 if(m.t==='state'){online=true;$('who').textContent=(roomId?'ห้อง '+roomId:'ห้องรวม')+' · '+m.list.length+' คน';const seen=new Set();m.list.forEach(p=>{if(p.id===myId)return;seen.add(p.id);let o=others.get(p.id);
 if(!o){const c=COLORS[p.id%6],t=skinCache[c]||(skinCache[c]=frames(c));o={t,x:p.x,y:p.y,b:board(t[0][0],1.4,1.4)};others.set(p.id,o)}
@@ -433,7 +434,7 @@ let roomId=(new URLSearchParams(location.search).get('room')||'').toUpperCase().
 const rooms=document.createElement('div');rooms.style.cssText='display:flex;gap:4px;flex-wrap:wrap';
 rooms.innerHTML='<input id="rc" maxlength="8" placeholder="รหัสห้อง" style="width:90px;font-size:16px;border-radius:6px;-webkit-user-select:text;user-select:text;touch-action:manipulation"><button id="rj">เข้าห้อง</button><button id="rn">สร้างห้อง</button><button id="rs">คัดลอกลิงก์</button>';bar.append(rooms);
 $('rc').addEventListener('keydown',e=>e.stopPropagation());$('rc').value=roomId;
-function join(code){roomId=code.toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,8);$('rc').value=roomId;history.replaceState(null,'',roomId?'?room='+roomId:location.pathname);$('who').textContent='กำลังเข้าห้อง…';if(sock){switching=true;sock.close()}}
+function join(code){roomId=code.toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,8);$('rc').value=roomId;history.replaceState(null,'',roomId?'?room='+roomId:location.pathname);$('who').textContent='กำลังเข้าห้อง…';if(sock){switching=true;sock.close()}else connect()}
 $('rj').onclick=()=>join($('rc').value);
 $('rn').onclick=()=>{join(Array.from({length:5},()=>'ABCDEFGHJKMNPQRSTUVWXYZ23456789'[Math.random()*31|0]).join(''));say('สร้างห้อง '+roomId+' แล้ว ส่งรหัสหรือลิงก์ให้เพื่อน')};
 $('rs').onclick=async()=>{try{await navigator.clipboard.writeText(location.href);say('คัดลอกลิงก์ห้องแล้ว')}catch(e){say('คัดลอกไม่ได้ ให้บอกรหัสห้องกับเพื่อน')}};
@@ -567,5 +568,37 @@ function face(n){if(n!==2&&faceT&&$('fi').dataset.n==='2')return;clearTimeout(fa
 const hfx=harvestFx;harvestFx=(k,i)=>{face(1);hfx(k,i)};
 setInterval(()=>{if(S.hp<lastHp)face(2);else if(S.hp>lastHp)face(1);lastHp=S.hp;const m=Math.floor(S.t*1440+360)%1440,a=(m-720)/1440*2*Math.PI;[['sun',a],['moon',a+Math.PI]].forEach(([id,q])=>{const e=$(id);e.setAttribute('x',60+Math.sin(q)*50);e.setAttribute('y',60-Math.cos(q)*50)});$('clk').textContent=String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0')},200);
 css.textContent+='#top{padding-left:124px!important}';
-connect();
+// ---- หน้าเมนูก่อนเข้าเกม ----
+function startMenu(){const m=document.createElement('div');m.style.cssText='position:fixed;inset:0;z-index:20;overflow:auto;touch-action:pan-y;background:linear-gradient(#8fd0ff,#8ac860);display:flex;padding:calc(env(safe-area-inset-top,0px) + 12px) 12px 12px';document.body.append(m);window.menuOpen=true;
+// ฉากในเกมแบบ 3D เป็นพื้นหลัง: ซ่อนปุ่มในเกม แล้วให้กล้องหมุนรอบสวน
+m.id='menu';m.style.background='none';document.body.classList.add('inmenu');setZoom(1.5);
+css.textContent+='body.inmenu>*:not(#cv):not(#menu):not(script):not(style){visibility:hidden!important}';
+const box=document.createElement('div');box.style.cssText='margin:auto;width:min(360px,100%);box-sizing:border-box;background:#fff6dcd9;border:4px solid #e0a94e;border-radius:18px;padding:14px;display:flex;flex-direction:column;gap:10px;align-items:stretch;text-align:center';m.append(box);
+const add=(tag,text,css_='',p=box)=>{const e=document.createElement(tag);e.textContent=text;e.style.cssText=css_;p.append(e);return e};
+const title=()=>add('div','🌾 ฟาร์มแสงหิ่งห้อย','font:bold 28px sans-serif;color:#fff;text-shadow:0 3px 0 #5a3a22');
+const big='font-size:18px;min-height:48px';
+title();const img=add('img','','width:150px;align-self:center;border-radius:50%;border:5px solid #e0a94e');img.src=FACE[1];
+add('button','▶ เล่น',big).onclick=()=>slots(1);
+function start(slot,online,room){try{sessionStorage.setItem('go',JSON.stringify({slot,online,room}))}catch(e){return say('เบราว์เซอร์นี้บันทึกไม่ได้')}history.replaceState(null,'',room?'?room='+room:location.pathname);location.reload()}
+function slots(sel){box.textContent='';title();add('div','เลือกเซฟ','font-weight:bold;color:#3a2412');
+for(let i=1;i<=3;i++){let v=null;try{v=JSON.parse(localStorage.getItem(SK(i)))}catch(e){}const row=add('div','','display:flex;gap:6px');
+const b=add('button',`${i===sel?'✅':'⬜'} เซฟ ${i} · ${v?`วันที่ ${v.day} · ${v.coin} เหรียญ · เลเวล ${v.lv||1}`:'ว่าง (เริ่มใหม่)'}`,'flex:1;min-height:48px',row);b.onclick=()=>slots(i);
+if(v){const d=add('button','🗑️','',row);d.onclick=()=>{if(d.textContent!=='ลบจริง?')return d.textContent='ลบจริง?';localStorage.removeItem(SK(i));slots(sel)}}}
+add('button',`▶ เล่นคนเดียว (เซฟ ${sel})`,big).onclick=()=>start(sel,false,'');
+add('div','เล่นกับเพื่อน (ใช้ตัวละครจากเซฟที่เลือก)','font-weight:bold;color:#3a2412;margin-top:6px');
+const row=add('div','','display:flex;gap:6px'),code=add('input','','flex:1;min-width:0;font-size:16px;border-radius:8px;padding:8px;-webkit-user-select:text;user-select:text;touch-action:manipulation',row);code.placeholder='รหัสห้อง';code.maxLength=8;code.value=roomId;code.onkeydown=e=>e.stopPropagation();
+add('button','เข้าห้อง','',row).onclick=()=>{const c=code.value.toUpperCase().replace(/[^A-Z0-9]/g,'');if(c)start(sel,true,c);else code.placeholder='ใส่รหัสห้องก่อน'};
+add('button','➕ สร้างห้องใหม่',big).onclick=()=>start(sel,true,Array.from({length:5},()=>'ABCDEFGHJKMNPQRSTUVWXYZ23456789'[Math.random()*31|0]).join(''));
+add('button','🌍 เข้าห้องรวม',big).onclick=()=>start(sel,true,'')}
+if(roomId)slots(1)}
+const home=document.createElement('button');home.textContent='🏠 เมนูหลัก';home.onclick=()=>{save();history.replaceState(null,'',location.pathname);location.reload()};set.append(home);
+if(!GO)startMenu();else if(GO.online){roomId=GO.room;$('rc').value=roomId;connect()}else $('who').textContent='เล่นคนเดียว';
+// ---- เถาวัลย์เลื้อยตามกรอบ ----
+{const leaf=(x,y,a,k='#5cbc36')=>`<ellipse cx="${x}" cy="${y}" rx="6" ry="3.2" fill="${k}" stroke="#2f6a24" transform="rotate(${a} ${x} ${y})"/>`,flower=(x,y)=>[0,72,144,216,288].map(a=>`<circle cx="${x}" cy="${y-5}" r="4" fill="#e6ccff" transform="rotate(${a} ${x} ${y})"/>`).join('')+`<circle cx="${x}" cy="${y}" r="3" fill="#ffd34a"/>`;
+const wave='q7.5 -9 15 0t15 0t15 0t15 0t15 0t15 0',line=d=>`<path d="${d}" fill="none" stroke="#3f8a2a" stroke-width="3.5"/>`;
+const svg='<svg xmlns="http://www.w3.org/2000/svg" width="90" height="90">'+line('M0 15'+wave)+line('M0 75'+wave)+line('M15 0q-9 7.5 0 15t0 15t0 15t0 15t0 15t0 15')+line('M75 0q-9 7.5 0 15t0 15t0 15t0 15t0 15t0 15')+leaf(38,7,-40)+leaf(52,22,35,'#7ed04a')+leaf(38,67,-40)+leaf(52,82,35,'#7ed04a')+leaf(7,38,60)+leaf(22,52,-35,'#7ed04a')+leaf(67,38,60)+leaf(82,52,-35,'#7ed04a')+flower(15,15)+flower(75,15)+flower(15,75)+flower(75,75)+'</svg>';
+css.textContent+=`#menu>div{border:20px solid transparent!important;border-image:url("data:image/svg+xml,${encodeURIComponent(svg)}") 30 round!important}`;
+let d='',lv='';for(let i=0;i<=72;i++){const q=i/72*2*Math.PI,r=54+Math.sin(q*12)*2.5;d+=(i?'L':'M')+(60+Math.cos(q)*r).toFixed(1)+' '+(60+Math.sin(q)*r).toFixed(1)}
+for(let i=0;i<12;i++){const q=(i+.4)/12*2*Math.PI,r=i%2?56:52;lv+=leaf(+(60+Math.cos(q)*r).toFixed(1),+(60+Math.sin(q)*r).toFixed(1),i*30+(i%2?40:140),i%2?'#7ed04a':'#5cbc36')}
+$('sun').parentNode.insertAdjacentHTML('beforebegin',`<g><path d="${d}" fill="none" stroke="#3f8a2a" stroke-width="2.5"/>${lv}</g>`)}
 </script></body></html>
