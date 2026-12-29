@@ -339,7 +339,7 @@ function nameTag(name){const c=document.createElement('canvas');c.width=256;c.he
 const skinCache={},COLORS=['#3f7f5a','#e2709a','#4a6ac8','#d8902c','#7a4fa3','#2f9a9a'];
 function drop(id){const o=others.get(id);if(o){sc.remove(o.b,o.tag);others.delete(id)}}
 function connect(){if(!location.protocol.startsWith('http'))return;sock=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/?room='+roomId);
-sock.onmessage=e=>{const m=JSON.parse(e.data);if(m.t==='hi')myId=m.id;if(m.t==='got')got(m);if(m.t==='ate')say('สไลม์กินพืช! กด “ตี” เพื่อไล่');if(m.w)sync(m.w);
+sock.onmessage=e=>{const m=JSON.parse(e.data);if(m.t==='hi')myId=m.id;if(m.t==='farm'){net=true;S.plots=m.plots;if(m.log){const d=document.createElement('div');d.textContent=m.log;$('log').append(d);while($('log').children.length>4)$('log').firstChild.remove();setTimeout(()=>d.remove(),8000)}}if(m.t==='got')got(m);if(m.t==='ate')say('สไลม์กินพืช! กด “ตี” เพื่อไล่');if(m.w)sync(m.w);
 if(m.t==='chat'){const d=document.createElement('div');d.textContent=m.name+': '+m.msg;$('log').append(d);while($('log').children.length>4)$('log').firstChild.remove();setTimeout(()=>d.remove(),12000)}
 if(m.t==='state'){online=true;$('who').textContent=(roomId?'ห้อง '+roomId:'ห้องรวม')+' · '+m.list.length+' คน';const seen=new Set();m.list.forEach(p=>{if(p.id===myId)return;seen.add(p.id);let o=others.get(p.id);
 if(!o){const c=COLORS[p.id%6],t=skinCache[c]||(skinCache[c]=frames(c));o={t,x:p.x,y:p.y,b:board(t[0][0],1.4,1.4)};others.set(p.id,o)}
@@ -369,7 +369,10 @@ function sync(w){net=true;S.t=w.t;S.day=w.day;S.plots=w.plots;const list=w.foes.
 function netAct(i){const p=S.plots[i],pay=S.coin>=[4,10][seed];if(p.s===1&&!pay)return say('เหรียญไม่พอ ลองขายผลผลิตก่อน');tx({t:'act',i,k:seed,pay})}
 function netHit(f){tx({t:'hit',id:f.id,atk:S.atk})}
 function got(m){if(m.what==='plant')S.coin-=[4,10][m.k];if(m.what==='harvest'){S.c[m.k]++;gain(8);quest(0);say('เก็บเกี่ยวแล้ว')}if(m.what==='kill'){S.coin+=5;gain(12);quest(1);say('ปราบได้ ได้ 5 เหรียญ')}hud();save()}
-function peers(up){const q=((Math.round(yaw/(Math.PI/2))%4)+4)%4;others.forEach(o=>{const p=o.p;o.x+=(p.x-o.x)*.2;o.y+=(p.y-o.y)*.2;const show=p.area===area&&area!=='house';o.b.visible=o.tag.visible=show;if(!show)return;
+// ---- ป้ายบอกว่าใครปลูกอะไรช่องไหน ----
+const owners=[];
+function plotTags(){for(let i=0;i<20;i++){const p=S.plots[i],label=net&&p.s===2&&p.by?(p.k?'🎃 ':'🥕 ')+p.by:'';let o=owners[i];if((o?o.label:'')!==label){if(o){sc.remove(o.s);o.s.material.map.dispose();o.s.material.dispose()}o=owners[i]=null;if(label){const s=nameTag(label);s.scale.set(1.1,.21,1);s.position.set(X(P(i).x),1.05+(i%2)*.18,Z(P(i).y));o=owners[i]={label,s}}}if(o)o.s.visible=area==='farm'}}
+function peers(up){plotTags();const q=((Math.round(yaw/(Math.PI/2))%4)+4)%4;others.forEach(o=>{const p=o.p;o.x+=(p.x-o.x)*.2;o.y+=(p.y-o.y)*.2;const show=p.area===area&&area!=='house';o.b.visible=o.tag.visible=show;if(!show)return;
 // ทิศที่เพื่อนหัน เทียบกับมุมกล้องของเรา
 const d=((Math.round((p.a-yaw)/(Math.PI/2))%4)+4)%4,v=up?3:d===3?1:d;
 o.b.material.map=o.b.material.emissiveMap=o.b.customDepthMaterial.map=o.t[p.walk?1+(Math.floor(now*8)&1):0][v];o.b.rotation.y=yaw;o.b.scale.x=!up&&d===3?-1:1;lay(o.b,X(o.x),p.z/80,Z(o.y),up);o.tag.position.set(X(o.x),p.z/80+1.75,Z(o.y))})}
