@@ -338,14 +338,30 @@ $('ch').addEventListener('keydown',e=>{if(e.key==='Enter'&&sock&&sock.readyState
 function nameTag(name){const c=document.createElement('canvas');c.width=256;c.height=48;const g=c.getContext('2d');g.font='28px sans-serif';g.textAlign='center';g.lineWidth=5;g.strokeStyle='#000';g.strokeText(name,128,34);g.fillStyle='#fff';g.fillText(name,128,34);const s=new V.Sprite(new V.SpriteMaterial({map:texOf(c),transparent:true,depthWrite:false}));s.scale.set(2,.375,1);sc.add(s);return s}
 const skinCache={},COLORS=['#3f7f5a','#e2709a','#4a6ac8','#d8902c','#7a4fa3','#2f9a9a'];
 function drop(id){const o=others.get(id);if(o){sc.remove(o.b,o.tag);others.delete(id)}}
-function connect(){if(!location.protocol.startsWith('http'))return;sock=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host);
+function connect(){if(!location.protocol.startsWith('http'))return;sock=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/?room='+roomId);
 sock.onmessage=e=>{const m=JSON.parse(e.data);if(m.t==='hi')myId=m.id;
 if(m.t==='chat'){const d=document.createElement('div');d.textContent=m.name+': '+m.msg;$('log').append(d);while($('log').children.length>4)$('log').firstChild.remove();setTimeout(()=>d.remove(),12000)}
-if(m.t==='state'){online=true;$('who').textContent='ออนไลน์ '+m.list.length+' คน';const seen=new Set();m.list.forEach(p=>{if(p.id===myId)return;seen.add(p.id);let o=others.get(p.id);
+if(m.t==='state'){online=true;$('who').textContent=(roomId?'ห้อง '+roomId:'ห้องรวม')+' · '+m.list.length+' คน';const seen=new Set();m.list.forEach(p=>{if(p.id===myId)return;seen.add(p.id);let o=others.get(p.id);
 if(!o){const c=COLORS[p.id%6],t=skinCache[c]||(skinCache[c]=frames(c));o={t,x:p.x,y:p.y,b:board(t[0][0],1.4,1.4)};others.set(p.id,o)}
 if(!o.p||o.p.name!==p.name){if(o.tag)sc.remove(o.tag);o.tag=nameTag(p.name)}if(Math.hypot(p.x-o.x,p.y-o.y)>300){o.x=p.x;o.y=p.y}o.p=p});[...others.keys()].forEach(id=>{if(!seen.has(id))drop(id)})}};
-sock.onclose=()=>{online=false;[...others.keys()].forEach(drop);$('who').textContent='หลุดการเชื่อมต่อ กำลังลองใหม่…';setTimeout(connect,3000)}}
+sock.onclose=()=>{online=false;$('log').textContent='';[...others.keys()].forEach(drop);$('who').textContent='หลุดการเชื่อมต่อ กำลังลองใหม่…';setTimeout(connect,switching?100:3000);switching=false}}
 setInterval(()=>{if(sock&&sock.readyState===1)sock.send(JSON.stringify({t:'pos',name:$('nm').value,x:h.x,y:h.y,z:h.z,a:yaw+[0,Math.PI/2,Math.PI,-Math.PI/2][h.dir||0],walk:walking,area}))},100);
+// ---- ห้อง ----
+let roomId=(new URLSearchParams(location.search).get('room')||'').toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,8),switching=false;
+const rooms=document.createElement('div');rooms.style.cssText='display:flex;gap:4px;flex-wrap:wrap';
+rooms.innerHTML='<input id="rc" maxlength="8" placeholder="รหัสห้อง" style="width:90px;font-size:16px;border-radius:6px;-webkit-user-select:text;user-select:text;touch-action:manipulation"><button id="rj">เข้าห้อง</button><button id="rn">สร้างห้อง</button><button id="rs">คัดลอกลิงก์</button>';bar.append(rooms);
+$('rc').addEventListener('keydown',e=>e.stopPropagation());$('rc').value=roomId;
+function join(code){roomId=code.toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,8);$('rc').value=roomId;history.replaceState(null,'',roomId?'?room='+roomId:location.pathname);$('who').textContent='กำลังเข้าห้อง…';if(sock){switching=true;sock.close()}}
+$('rj').onclick=()=>join($('rc').value);
+$('rn').onclick=()=>{join(Array.from({length:5},()=>'ABCDEFGHJKMNPQRSTUVWXYZ23456789'[Math.random()*31|0]).join(''));say('สร้างห้อง '+roomId+' แล้ว ส่งรหัสหรือลิงก์ให้เพื่อน')};
+$('rs').onclick=async()=>{try{await navigator.clipboard.writeText(location.href);say('คัดลอกลิงก์ห้องแล้ว')}catch(e){say('คัดลอกไม่ได้ ให้บอกรหัสห้องกับเพื่อน')}};
+// ---- ปุ่มแบบจอยเกม (A โดด, B ตี, X ทำ, Y ไอเท็ม) ----
+const css=document.createElement('style');css.textContent='#pad{display:grid!important;grid-template-columns:repeat(3,52px)!important;grid-template-rows:repeat(3,52px);gap:2px}#pad button{width:52px!important;height:52px!important;border-radius:50%;font-size:11px;line-height:1.2;box-shadow:0 4px 0 #0007}#item{grid-area:1/2;background:#b8901fee}#use{grid-area:2/1;background:#2f6fb8ee}#atk{grid-area:2/3;background:#b83a34ee}#jump{grid-area:3/2;background:#3f8a3cee}#joy{width:124px!important;height:124px!important}#knob{left:36px!important;top:36px!important;width:48px!important;height:48px!important;box-shadow:0 4px 0 #0007}';document.head.append(css);
+// ---- จอยบลูทูธ ----
+let held_={},padMoving=false;
+(function poll(){const gp=[...(navigator.getGamepads?navigator.getGamepads():[])].find(Boolean);if(gp){const dz=v=>Math.abs(v||0)>.2?v:0,px=dz(gp.axes[0]),py=dz(gp.axes[1]);if(px||py){jx=px;jy=py;padMoving=true}else if(padMoving){jx=jy=0;padMoving=false}
+yaw-=dz(gp.axes[2])*.04;tilt=Math.max(-.5,Math.min(1.45,tilt+dz(gp.axes[3])*.02));
+['jump','atk','use','item'].forEach((id,i)=>{const on=!!gp.buttons[i]?.pressed;if(on&&!held_[id])$(id).dispatchEvent(new PointerEvent('pointerdown'));held_[id]=on})}requestAnimationFrame(poll)})();
 function peers(up){const q=((Math.round(yaw/(Math.PI/2))%4)+4)%4;others.forEach(o=>{const p=o.p;o.x+=(p.x-o.x)*.2;o.y+=(p.y-o.y)*.2;const show=p.area===area&&area!=='house';o.b.visible=o.tag.visible=show;if(!show)return;
 // ทิศที่เพื่อนหัน เทียบกับมุมกล้องของเรา
 const d=((Math.round((p.a-yaw)/(Math.PI/2))%4)+4)%4,v=up?3:d===3?1:d;
