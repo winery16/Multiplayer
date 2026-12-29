@@ -308,7 +308,7 @@ const wu={t:{value:0},sky:{value:sc.background}},water=put(new V.CircleGeometry(
 // ลำแสงจากหน้าต่าง
 const bm=new V.MeshBasicMaterial({color:0xffd37a,transparent:true,opacity:.1,blending:V.AdditiveBlending,depthWrite:false,side:V.DoubleSide});const beams=[-1.15,1.15].map(a=>{const m=new V.Mesh(new V.CylinderGeometry(.22,.8,2.4,20,1,true),bm);m.position.set(a,.95,-1.55);m.rotation.x=-.9;sc.add(m);return m});
 // bloom + color grading
-let comp,grade;if(V.UnrealBloomPass){comp=new V.EffectComposer(R);comp.addPass(new V.RenderPass(sc,C));comp.addPass(new V.UnrealBloomPass(new V.Vector2(256,256),.55,.4,.88));grade=new V.ShaderPass({uniforms:{tDiffuse:{value:null},tint:{value:new V.Color(1,1,1)}},vertexShader:'varying vec2 v;void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:'uniform sampler2D tDiffuse;uniform vec3 tint;varying vec2 v;void main(){vec3 c=texture2D(tDiffuse,v).rgb*tint;c=(c-.5)*1.08+.5;c*=1.-.3*dot(v-.5,v-.5);gl_FragColor=vec4(c,1.);}'});comp.addPass(grade);const fit=()=>comp.setSize(cv.clientWidth||innerWidth,cv.clientHeight||innerHeight);addEventListener('resize',fit);fit()}
+let comp,grade;if(V.UnrealBloomPass){comp=new V.EffectComposer(R);comp.addPass(new V.RenderPass(sc,C));comp.addPass(new V.UnrealBloomPass(new V.Vector2(256,256),.2,.3,.95));grade=new V.ShaderPass({uniforms:{tDiffuse:{value:null},tint:{value:new V.Color(1,1,1)}},vertexShader:'varying vec2 v;void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:'uniform sampler2D tDiffuse;uniform vec3 tint;varying vec2 v;void main(){vec3 c=texture2D(tDiffuse,v).rgb*tint;c=(c-.5)*1.08+.5;c*=1.-.3*dot(v-.5,v-.5);gl_FragColor=vec4(c,1.);}'});comp.addPass(grade);const fit=()=>comp.setSize(cv.clientWidth||innerWidth,cv.clientHeight||innerHeight);addEventListener('resize',fit);fit()}
 function lay(o,a,b,c,up){const p=o.geometry.parameters,m=o.material.map.image;o.rotation.order='YXZ';if(up){const s=p.width*m.height/m.width;o.rotation.x=-Math.PI/2;o.scale.y=s/p.height;o.position.set(a+Math.sin(yaw)*s/2,b+Math.min(p.height*.6,2)+.05,c+Math.cos(yaw)*s/2)}else{o.rotation.x=0;o.scale.y=1;o.position.set(a,b,c)}}
 // เมฆพิกเซล
 const cc=document.createElement('canvas');cc.width=64;cc.height=32;{const g=cc.getContext('2d');[[18,21,10],[32,15,13],[46,21,10],[32,23,9]].forEach(([a,b,s])=>{for(let y=-s;y<=s;y++){const w=Math.round(Math.sqrt(s*s-y*y));g.fillStyle=y>s/3?'#c9dcf2':'#f4f8ff';g.fillRect(a-w,b+y,w*2,1)}})}
@@ -369,7 +369,7 @@ function glow(night){halo.opacity=(night?1:.55)+Math.sin(now*7)*.05;pool.opacity
 function drawGround(){x.fillStyle=['#86cc4c','#93c846','#b9b04a','#cfe0d8'][Math.floor((S.day-1)/28)%4];x.fillRect(0,0,1200,1100);x.fillStyle=x.createPattern(grassTile,'repeat');x.fillRect(0,0,1200,1100);x.fillStyle='#d9b57a';x.fillRect(570,385,60,135);x.fillRect(560,850,80,250);E('#3d9bd1',1020,660,75,45);x.strokeStyle='#ffffff99';x.lineWidth=3;for(let i=0;i<3;i++){const r=(now*18+i*22)%66;x.beginPath();x.ellipse(1020,660,r,r*.6,0,0,7);x.stroke()}
 S.plots.forEach((p,i)=>{const q=P(i);x.fillStyle=!p.s?'#6fae3e':p.w?'#6b4026':'#a86c3c';x.fillRect(q.x-37,q.y-37,74,74);x.fillStyle='#ffffff30';x.fillRect(q.x-37,q.y-37,74,6);x.fillRect(q.x-37,q.y-37,6,74);x.fillStyle='#00000045';x.fillRect(q.x-37,q.y+31,74,6);x.fillRect(q.x+31,q.y-37,6,74);if(p.s===2&&p.f){x.fillStyle=p.f===1?'#6ad0ff':'#ffd23c';[[-26,-26],[20,-22],[-22,22],[24,20]].forEach(([a,b])=>x.fillRect(q.x+a,q.y+b,7,7))}if(p.s){x.fillStyle='#0003';for(let j=0;j<3;j++)x.fillRect(q.x-32,q.y-22+j*22,64,6)}});gt.needsUpdate=true}
 function render(night,dt){if((gtime+=dt)>.1){gtime=0;drawGround()}
-sc.background.lerp(night?dark:S.t>.45?dusk:day,dt);sun.intensity+=((night?.2:1)-sun.intensity)*dt;hemi.intensity=night?.3:.6;const a=night?.5:S.t/.6*2-1;sun.position.set(-a*9,9,5);lamps.forEach(l=>l.intensity=night?1.8:0);
+sc.background.lerp(night?dark:S.t>.45?dusk:day,dt);sun.intensity+=((night?.2:.65)-sun.intensity)*dt;hemi.intensity=night?.3:.46;const a=night?.5:S.t/.6*2-1;sun.position.set(-a*9,9,5);lamps.forEach(l=>l.intensity=night?1.3:0);
 const face=o=>o.rotation.y=yaw;
 const q=((Math.round(yaw/(Math.PI/2))%4)+4)%4;const up=tilt>1.05,vi=up?3:q===3?1:q,mir=!up&&q===3?-1:1;keeper.material.map=keeper.material.emissiveMap=keeper.customDepthMaterial.map=kt[vi];keeper.scale.x=mir;
 props.forEach(({b,d,t},i)=>{{face(b);b.material.map=b.material.emissiveMap=b.customDepthMaterial.map=t[vi];b.scale.x=mir}b.rotation.z=up?0:Math.sin(now*1.8+i)*(d[4]||0)*.6;lay(b,X(d[1]),0,Z(d[2]),up)});
@@ -382,7 +382,7 @@ const s=Math.sin(now*(air?3:5)+f.y*.01),sq=air?0:s*.14,hop=air?.25+s*.15:Math.ma
 G.L.forEach((m,l)=>{m.material.map=m.material.emissiveMap=m.customDepthMaterial.map=LT[gh][vi][l];m.material.color.set(f.hit?0xff8080:0xffffff);
 const lag=l===2?Math.sin(now*7+f.x*.01)*.07:0;m.scale.set(mir*(1-sq),1+sq,1);m.rotation.x=up?-Math.PI/2:0;m.position.set(l===2?lag*.6:0,up?.5+l*.02:hop+lag,up?.65:l*.015)})});
 for(let i=0;i<80;i++)pos[i*3+1]=(pos[i*3+1]+dt*.15)%3;pg.attributes.position.needsUpdate=true;pm.size=night?.11:.04;
-const d=C.aspect<1?13:10,hx=X(h.x),hz=Z(h.y);const e=Math.max(.1,tilt),r=d*1.15*zoom;C.position.set(hx+Math.sin(yaw)*Math.cos(e)*r,.7+Math.sin(e)*r,hz+Math.cos(yaw)*Math.cos(e)*r);C.lookAt(hx,.7+Math.max(0,.1-tilt)*r*1.6,hz);glow(night);walkers(up);peers(up);scene(vi,up);fade(up);wu.t.value=now;clouds.forEach(s=>{const u=s.userData,a=u.a+now*.008;s.position.set(Math.cos(a)*u.r,u.y,Math.sin(a)*u.r)});cm.opacity=night?.25:.95;mounts.forEach(m=>m.material.color.lerp(new V.Color(night?0x35406e:S.t>.45?0xffc39a:0xffffff),dt));beams.forEach(m=>m.visible=q===0&&area==='farm');bm.opacity=night?.2:.06;fxStep(dt);if(comp){grade.uniforms.tint.value.setRGB(night?.85:S.t>.45?1.12:1.02,night?.93:1,night?1.15:S.t>.45?.88:.97);comp.render()}else R.render(sc,C)}
+const d=C.aspect<1?13:10,hx=X(h.x),hz=Z(h.y);const e=Math.max(.1,tilt),r=d*1.15*zoom;C.position.set(hx+Math.sin(yaw)*Math.cos(e)*r,.7+Math.sin(e)*r,hz+Math.cos(yaw)*Math.cos(e)*r);C.lookAt(hx,.7+Math.max(0,.1-tilt)*r*1.6,hz);glow(night);walkers(up);peers(up);scene(vi,up);fade(up);wu.t.value=now;clouds.forEach(s=>{const u=s.userData,a=u.a+now*.008;s.position.set(Math.cos(a)*u.r,u.y,Math.sin(a)*u.r)});cm.opacity=night?.25:.95;mounts.forEach(m=>m.material.color.lerp(new V.Color(night?0x35406e:S.t>.45?0xffc39a:0xffffff),dt));beams.forEach(m=>m.visible=q===0&&area==='farm');bm.opacity=night?.12:.025;fxStep(dt);if(comp){grade.uniforms.tint.value.setRGB(night?.85:S.t>.45?1.12:1.02,night?.93:1,night?1.15:S.t>.45?.88:.97);comp.render()}else R.render(sc,C)}
 hud();requestAnimationFrame(loop);
 
 // บันทึกถาวร: ในเครื่อง + ฐานข้อมูลส่วนตัวของผู้เล่น + รหัสสำรอง
@@ -579,7 +579,17 @@ const title=()=>add('div','🌾 ฟาร์มแสงหิ่งห้อย
 const big='font-size:18px;min-height:48px';
 title();const img=add('img','','width:150px;align-self:center;border-radius:50%;border:5px solid #e0a94e');img.src=FACE[1];
 add('button','▶ เล่น',big).onclick=()=>slots(1);
-function start(slot,online,room){try{sessionStorage.setItem('go',JSON.stringify({slot,online,room}))}catch(e){return say('เบราว์เซอร์นี้บันทึกไม่ได้')}history.replaceState(null,'',room?'?room='+room:location.pathname);location.reload()}
+// เพลงล็อบบี้: เบราว์เซอร์ให้เริ่มได้หลังแตะหน้าจอครั้งแรก
+const song=new Audio('lobby.m4a');song.loop=true;song.volume=.5;let off=false;try{off=localStorage.getItem('lobbyOff')==='1'}catch(e){}
+const note=document.createElement('button');note.style.cssText='position:fixed;right:10px;top:calc(env(safe-area-inset-top,0px) + 10px);min-height:44px';m.append(note);
+const playSong=()=>{note.textContent=off?'🔇 เพลงปิด':'🎵 เพลงเปิด';if(off)song.pause();else song.play().catch(()=>{})};playSong();
+m.addEventListener('pointerup',e=>{if(e.target!==note&&!off&&song.paused)playSong()});addEventListener('keydown',()=>{if(window.menuOpen&&!off&&song.paused)playSong()});
+note.onclick=()=>{if(!off&&song.paused)return playSong();off=!off;try{localStorage.setItem('lobbyOff',off?'1':'0')}catch(e){}playSong()};
+function start(slot,online,room){
+let ok=false;if(window===window.parent)try{sessionStorage.setItem('go',JSON.stringify({slot,online,room}));ok=true}catch(e){}
+if(ok){try{history.replaceState(null,'',room?'?room='+room:location.pathname)}catch(e){}return location.reload()}
+// พรีวิวหรือเบราว์เซอร์ที่จำค่าไม่ได้: เข้าเกมในหน้าเดิมโดยไม่รีโหลด (ไม่บันทึกเซฟ)
+m.remove();song.pause();window.menuOpen=false;document.body.classList.remove('inmenu');setZoom(1);yaw=0;if(online){roomId=room;$('rc').value=room;connect()}else $('who').textContent='เล่นคนเดียว';say('โหมดทดลอง: ความคืบหน้าจะไม่ถูกบันทึก')}
 function slots(sel){box.textContent='';title();add('div','เลือกเซฟ','font-weight:bold;color:#3a2412');
 for(let i=1;i<=3;i++){let v=null;try{v=JSON.parse(localStorage.getItem(SK(i)))}catch(e){}const row=add('div','','display:flex;gap:6px');
 const b=add('button',`${i===sel?'✅':'⬜'} เซฟ ${i} · ${v?`วันที่ ${v.day} · ${v.coin} เหรียญ · เลเวล ${v.lv||1}`:'ว่าง (เริ่มใหม่)'}`,'flex:1;min-height:48px',row);b.onclick=()=>slots(i);
