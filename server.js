@@ -6,7 +6,7 @@ const num=(v,min,max)=>Number.isFinite(v)?Math.max(min,Math.min(max,v)):0,text=(
 const P=i=>({x:400+i%5*84,y:560+Math.floor(i/5)*84}),dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 
 // ---- โลกของแต่ละห้อง: เซิร์ฟเวอร์เป็นผู้คำนวณทั้งหมด ----
-const rooms=new Map(),FILE=process.env.DATA_FILE||path.join(__dirname,'farm-data.json'),CROP=['แครอท','ฟักทอง'];let dirty=false;
+const rooms=new Map(),FILE=process.env.DATA_FILE||path.join(__dirname,'farm-data.json'),CROP=['แครอท','ฟักทอง','สตรอว์เบอร์รี','มะเขือเทศ','ข้าวโพด','เดซี่','ทิวลิป','กุหลาบ'],GROW=[20,40,35,35,50,25,40,60],REGROW=[0,0,1,1,0,0,0,0];let dirty=false;
 // โหลดฟาร์มที่เคยบันทึกไว้
 try{JSON.parse(fs.readFileSync(FILE,'utf8')).forEach(([code,d])=>rooms.set(code,{t:d.t,day:d.day,plots:d.plots,spawn:3,foes:[],players:new Set(),empty:0}))}catch(e){if(e.code!=='ENOENT')console.error('load failed',e.message)}
 function persist(){try{fs.writeFileSync(FILE+'.tmp',JSON.stringify([...rooms].map(([c,r])=>[c,{t:r.t,day:r.day,plots:r.plots}])));fs.renameSync(FILE+'.tmp',FILE);dirty=false}catch(e){console.error('save failed',e.message)}}
@@ -17,7 +17,7 @@ const send=(ws,msg)=>{if(ws.readyState===1)ws.send(JSON.stringify(msg))};
 const all=(r,msg)=>r.players.forEach(ws=>send(ws,msg));
 
 function step(r,dt){r.t+=dt/120;if(r.t>=1){r.t=0;r.day++}const night=r.t>.6;
-r.plots.forEach(p=>{if(p.s===2&&p.w&&p.g<1)p.g=Math.min(1,p.g+dt/(p.k?40:20))});
+r.plots.forEach(p=>{if(p.s===2&&p.w&&p.g<1)p.g=Math.min(1,p.g+dt/(GROW[p.k]||30)*(p.f===1?1.5:1))});
 if(!night){r.foes=[];return}
 if((r.spawn-=dt)<0&&r.foes.length<4){r.spawn=6;r.foes.push({id:nextFoe++,x:Math.random()<.5?60:1140,y:300+Math.random()*700,g:Math.random()<.5,hp:3})}
 r.foes.forEach(f=>{const goal={x:570,y:686},d=dist(f,goal);if(d>20){f.x+=(goal.x-f.x)/d*35*dt;f.y+=(goal.y-f.y)/d*35*dt}
@@ -25,8 +25,8 @@ if(!f.g)r.plots.forEach((p,i)=>{if(p.s===2&&dist(P(i),f)<35){const owner=p.by;p.
 
 // ---- คำสั่งจากผู้เล่น: ตรวจระยะและความถี่ก่อนทุกครั้ง ----
 function farmAct(ws,r,m){const me=ws.data,i=m.i;if(!Number.isInteger(i)||i<0||i>19||me.area!=='farm'||dist(me,P(i))>110)return;const p=r.plots[i];
-let log='';if(p.s===0){p.s=1;log=`${me.name} พรวนดินช่อง ${i+1}`}else if(p.s===1){if(!m.pay)return;p.s=2;p.k=m.k===1?1:0;p.g=0;p.w=0;p.by=me.name;log=`${me.name} ปลูก${CROP[p.k]}ช่อง ${i+1}`;send(ws,{t:'got',what:'plant',k:p.k})}
-else if(p.g>=1){send(ws,{t:'got',what:'harvest',k:p.k});log=`${me.name} เก็บ${CROP[p.k]}ของ ${p.by} ช่อง ${i+1}`;p.s=1;p.w=0;p.g=0;p.by=''}else if(!p.w){p.w=1;log=`${me.name} รดน้ำช่อง ${i+1}`}else return;changed(r,log)}
+let log='';if(p.s===0){p.s=1;log=`${me.name} พรวนดินช่อง ${i+1}`}else if(p.s===1){if(!m.pay)return;p.s=2;p.k=Number.isInteger(m.k)&&m.k>=0&&m.k<CROP.length?m.k:0;p.g=0;p.f=m.f===1||m.f===2?m.f:0;p.w=m.spr?1:0;p.spr=!!m.spr;p.by=me.name;log=`${me.name} ปลูก${CROP[p.k]}ช่อง ${i+1}`;send(ws,{t:'got',what:'plant',k:p.k,f:p.f})}
+else if(p.g>=1){send(ws,{t:'got',what:'harvest',k:p.k,n:p.f===2?2:1});log=`${me.name} เก็บ${CROP[p.k]}ของ ${p.by} ช่อง ${i+1}`;if(REGROW[p.k]){p.g=.5;p.w=p.spr?1:0}else{p.s=1;p.w=0;p.g=0;p.f=0;p.by=''}}else if(!p.w){p.w=1;log=`${me.name} รดน้ำช่อง ${i+1}`}else return;changed(r,log)}
 function hit(ws,r,m){const f=r.foes.find(f=>f.id===m.id),me=ws.data;if(!f||me.area!=='farm'||dist(me,f)>170)return;
 f.hp-=num(m.atk,1,10)|0;const d=dist(f,me)||1;f.x+=(f.x-me.x)/d*30;f.y+=(f.y-me.y)/d*30;
 if(f.hp<=0){r.foes=r.foes.filter(x=>x!==f);send(ws,{t:'got',what:'kill'})}}

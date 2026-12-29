@@ -23,7 +23,7 @@ span,button{font-size:12px;padding:4px 8px;min-height:0;border-width:2px;border-
 html,body,canvas,button,span,#joy,#pad,#top{touch-action:none}button{-webkit-tap-highlight-color:transparent}button:active{transform:scale(.92);filter:brightness(1.3)}
 #shop,#shop *{touch-action:pan-y}
 </style></head><body><canvas id="cv"></canvas>
-<div id="top"><span id="st"></span><button id="s0" class="on">🥕 เมล็ด 4</button><button id="s1">🎃 เมล็ด 10</button><button id="turn">🔄 หมุน</button><button id="zin">🔍+</button><button id="zout">🔍−</button><button id="mem">💾 บันทึก</button><button id="snd">🔊 เสียง</button><button id="book">📖 สมุดภาพ</button><button id="fs">⛶ เต็มจอ</button></div>
+<div id="top"><span id="st"></span><button id="seedb">🌱 เมล็ด</button><button id="bag">🎒 กระเป๋า</button><button id="help">❓ วิธีเล่น</button><button id="turn">🔄 หมุน</button><button id="zin">🔍+</button><button id="zout">🔍−</button><button id="mem">💾 บันทึก</button><button id="snd">🔊 เสียง</button><button id="book">📖 สมุดภาพ</button><button id="fs">⛶ เต็มจอ</button></div>
 <div id="msg">ใช้จอยเดิน กด “ทำ” ใกล้แปลงดินเพื่อปลูก</div>
 <div id="joy"><div id="knob"></div></div><div id="pad"><button id="item">🗡️ ดาบ</button><button id="atk">⚔️ ตี</button><button id="use">✋ ทำ</button><button id="jump">⤴ โดด</button></div><div id="shop"></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -104,6 +104,11 @@ const QS=[['เก็บเกี่ยวพืช',3,40],['ปราบมอ�
 function gain(n){S.xp+=n;while(S.xp>=S.lv*30){S.xp-=S.lv*30;S.lv++;S.hp=100;say('เลเวลอัป! เป็นเลเวล '+S.lv)}}
 function quest(t){const q=QS[S.q.t];if(t!==S.q.t)return;if(++S.q.n>=q[1]){S.coin+=q[2];gain(40);S.q={t:1-S.q.t,n:0};say('ภารกิจสำเร็จ! ได้ '+q[2]+' เหรียญ')}}
 while(S.plots.length<20)S.plots.push({s:0,k:0,g:0,w:0});
+// พืช: [ชื่อ, ไอคอน, ราคาเมล็ด, ราคาขาย, วินาทีโต, ฤดูที่ขายดี, เก็บซ้ำได้, เลเวลปลดล็อก, สี]
+const CR=[['แครอท','🥕',4,12,20,0,0,1,'#f08028'],['ฟักทอง','🎃',10,30,40,2,0,1,'#f58a2a'],['สตรอว์เบอร์รี','🍓',20,14,35,0,1,2,'#e0284a'],['มะเขือเทศ','🍅',16,12,35,1,1,3,'#e8402c'],['ข้าวโพด','🌽',14,40,50,1,0,3,'#ffd23c'],['เดซี่','🌼',6,16,25,0,0,1,'#fffaf0'],['ทิวลิป','🌷',12,32,40,0,0,2,'#e8468a'],['กุหลาบ','🌹',24,70,60,2,0,4,'#c81e30']];
+const FT=[['ไม่ใส่ปุ๋ย',0],['ปุ๋ยเร่งโต',8],['ปุ๋ยผลดก',15]];
+function fix(){while(S.c.length<CR.length)S.c.push(0);S.fert=S.fert||[0,0];S.sel=S.sel||0;S.spr=S.spr||0;S.fish=S.fish||0}fix();
+const season=()=>Math.floor((S.day-1)/28)%4,price=k=>Math.round(CR[k][3]*(CR[k][5]===season()?1.5:1)),total=()=>S.c.reduce((a,n,k)=>a+n*price(k),0),have=()=>S.c.reduce((a,n)=>a+n,0);
 const save=()=>{S.saved=Date.now();try{localStorage.setItem('farm1',JSON.stringify(S))}catch(e){}};addEventListener('pagehide',save);
 const P=(i)=>({x:400+i%5*84,y:560+Math.floor(i/5)*84});
 // ภาพฉาก: [ชื่อ, x, y ฐาน, กว้าง, ลม, รัศมีชน]
@@ -142,18 +147,28 @@ cv.onwheel=e=>{e.preventDefault();setZoom(zoom*(1+e.deltaY*.001))};
 // กันเบราว์เซอร์ซูมทั้งหน้าเมื่อแตะรัวหรือใช้สองนิ้ว
 ['gesturestart','gesturechange','dblclick'].forEach(n=>document.addEventListener(n,e=>e.preventDefault(),{passive:false}));
 document.addEventListener('touchend',e=>{if(e.target.closest&&e.target.closest('#pad,#joy,canvas'))e.preventDefault()},{passive:false});
-function hud(){const d=S.day-1,m=Math.floor(S.t*1440+360)%1440,z=n=>String(n).padStart(2,'0');$('st').textContent=`ปี ${Math.floor(d/112)+1} ${['ฤดูใบไม้ผลิ','ฤดูร้อน','ฤดูใบไม้ร่วง','ฤดูหนาว'][Math.floor(d/28)%4]} วันที่ ${d%28+1}  ${z(Math.floor(m/60))}:${z(m%60)}  เหรียญ ${S.coin}  🥕${S.c[0]} 🎃${S.c[1]}  Lv${S.lv} (${S.xp}/${S.lv*30}) ❤️${Math.ceil(S.hp)}  ภารกิจ: ${QS[S.q.t][0]} ${S.q.n}/${QS[S.q.t][1]}`}
+function hud(){const d=S.day-1,m=Math.floor(S.t*1440+360)%1440,z=n=>String(n).padStart(2,'0');$('st').textContent=`ปี ${Math.floor(d/112)+1} ${['ฤดูใบไม้ผลิ','ฤดูร้อน','ฤดูใบไม้ร่วง','ฤดูหนาว'][Math.floor(d/28)%4]} วันที่ ${d%28+1}  ${z(Math.floor(m/60))}:${z(m%60)}  เหรียญ ${S.coin}  🧺${have()}  Lv${S.lv} (${S.xp}/${S.lv*30}) ❤️${Math.ceil(S.hp)}  ภารกิจ: ${QS[S.q.t][0]} ${S.q.n}/${QS[S.q.t][1]}`}
 const near=(o,r)=>Math.hypot(o.x-h.x,o.y-h.y)<r;
-let net=false;function act(i){if(net)return netAct(i);const p=S.plots[i],cost=[4,10][seed];
-if(!p.s){p.s=1;say('พรวนดินแล้ว กดอีกครั้งเพื่อปลูก')}else if(p.s===1){if(S.coin<cost)return say('เหรียญไม่พอ ลองขายผลผลิตก่อน');S.coin-=cost;p.s=2;p.k=seed;p.g=0;say('ปลูกแล้ว กดอีกครั้งเพื่อรดน้ำ')}
-else if(p.g>=1){S.c[p.k]++;p.s=1;p.w=0;say('เก็บเกี่ยวแล้ว');gain(8);quest(0)}else{p.w=1;say('รดน้ำแล้ว รอให้โต')}hud();save()}
-function use(){let best=-1,bd=65;S.plots.forEach((p,i)=>{const q=P(i),d=Math.hypot(q.x-h.x,q.y-h.y);if(d<bd){bd=d;best=i}});if(best>=0)return act(best);if(near({x:430,y:10530},120))return shop('general');if(near({x:770,y:11280},120))return shop('furn');if(near({x:430,y:12130},120))return shop('veg');if(area==='farm'&&near({x:600,y:420},100))return go('house',600,30150,'ในบ้าน เดินลงล่างสุดเพื่อออก');say('เดินไปใกล้แปลง ศัตรู หรือร้านค้าก่อน')}
-function shop(kind){const b=$('shop');b.style.display='block';const s=Math.floor((S.day-1)/28)%4,T={general:'ร้านทั่วไป',furn:'ร้านเฟอร์นิเจอร์',veg:'ร้านผักตามฤดูกาล'};b.textContent=`${T[kind]}: มี ${S.coin} เหรียญ`;
-const btn=(t,f)=>{const e=document.createElement('button');e.textContent=t;e.onclick=f;b.append(e)},pay=c=>{if(S.coin<c){say('เหรียญไม่พอ');return false}S.coin-=c;return true},done=()=>{hud();save();shop(kind)};
-if(kind==='general'){btn(`อัปเกรดดาบ พลัง ${S.atk} (${S.atk*50} เหรียญ)`,()=>{if(pay(S.atk*50)){S.atk++;done()}});btn(`ขายผลผลิต (${S.c[0]*12+S.c[1]*30} เหรียญ)`,()=>{S.coin+=S.c[0]*12+S.c[1]*30;S.c=[0,0];done()})}
-if(kind==='veg'){const [n,c]=[['สตรอว์เบอร์รี',15],['แตงโม',18],['ฟักทองหวาน',20],['หัวไชเท้า',10]][s];btn(`ซื้อ${n}กิน ฟื้นพลังเต็ม (${c} เหรียญ)`,()=>{if(pay(c)){S.hp=100;say('อร่อยมาก พลังเต็ม');done()}});const i=s===2?1:0,pr=i?45:18;btn(`ขาย${i?'ฟักทอง':'แครอท'}ราคาพิเศษประจำฤดู ลูกละ ${pr} (มี ${S.c[i]})`,()=>{S.coin+=S.c[i]*pr;S.c[i]=0;done()})}
-if(kind==='furn')[['bed','เตียง',80],['chair','เก้าอี้',30],['table','โต๊ะ',50],['box','กระถางดอกไม้',20],['lamp','โคมไฟ',40]].forEach(([k,n,c])=>btn(`${n} ${S.furn.includes(k)?'(มีแล้ว)':c+' เหรียญ'}`,()=>{if(!S.furn.includes(k)&&pay(c)){S.furn.push(k);say('ส่งไปที่บ้านแล้ว');done()}}));
-btn('ปิดร้าน',()=>b.style.display='none')}
+let net=false;function act(i){if(net)return netAct(i);const p=S.plots[i],c=CR[seed];
+if(!p.s){p.s=1;say('พรวนดินแล้ว กดอีกครั้งเพื่อปลูก'+c[0])}
+else if(p.s===1){if(S.coin<c[2])return say('เหรียญไม่พอ ลองขายผลผลิตก่อน');S.coin-=c[2];const f=S.sel&&S.fert[S.sel-1]>0?S.sel:0;if(f)S.fert[f-1]--;Object.assign(p,{s:2,k:seed,g:0,f,w:S.spr?1:0});say('ปลูก'+c[0]+'แล้ว'+(f?' ใส่'+FT[f][0]:'')+(p.w?'':' กดอีกครั้งเพื่อรดน้ำ'))}
+else if(p.g>=1){const n=p.f===2?2:1;S.c[p.k]+=n;say('เก็บ'+CR[p.k][0]+' '+n);if(CR[p.k][6]){p.g=.5;p.w=S.spr?1:0}else{p.s=1;p.w=0;p.f=0}gain(8);quest(0)}
+else{p.w=1;say('รดน้ำแล้ว รอให้โต')}hud();save()}
+function use(){let best=-1,bd=65;S.plots.forEach((p,i)=>{const q=P(i),d=Math.hypot(q.x-h.x,q.y-h.y);if(d<bd){bd=d;best=i}});if(best>=0)return act(best);if(area==='farm'&&near({x:1020,y:660},130))return fish();if(area==='house'){if(net)return say('โหมดออนไลน์นอนข้ามวันไม่ได้');S.day++;S.t=0;S.hp=100;S.plots.forEach(p=>{if(p.s===2&&p.w)p.g=1});hud();save();return say('หลับสบาย เช้าวันใหม่แล้ว')}if(near({x:430,y:10530},120))return shop('general');if(near({x:770,y:11280},120))return shop('furn');if(near({x:430,y:12130},120))return shop('veg');if(area==='farm'&&near({x:600,y:420},100))return go('house',600,30150,'ในบ้าน เดินลงล่างสุดเพื่อออก');say('เดินไปใกล้แปลง ศัตรู หรือร้านค้าก่อน')}
+function menu(title,items){const b=$('shop');b.style.display='block';b.textContent=title;[...items,['ปิด',()=>b.style.display='none']].forEach(([t,f])=>{const e=document.createElement('button');e.textContent=t;if(f)e.onclick=f;else e.style.opacity=.6;b.append(e)})}
+const pay=c=>{if(S.coin<c){say('เหรียญไม่พอ');return false}S.coin-=c;return true},done=f=>{hud();save();f()};
+function pickSeed(n){seed=n;$('seedb').textContent=CR[n][1]+' '+CR[n][2];$('shop').style.display='none';say('เลือก'+CR[n][0])}
+function seeds(){menu(`เลือกเมล็ด (มี ${S.coin} เหรียญ)`,[...CR.map((c,k)=>S.lv>=c[7]?[`${c[1]} ${c[0]} · ซื้อ ${c[2]} ขาย ${price(k)}${c[6]?' · เก็บซ้ำ':''}`,()=>pickSeed(k)]:[`🔒 ${c[0]} ปลดที่เลเวล ${c[7]}`]),[`ปุ๋ยตอนปลูก: ${FT[S.sel][0]}${S.sel?' (มี '+S.fert[S.sel-1]+')':''}`,()=>{S.sel=(S.sel+1)%3;done(seeds)}]])}
+function bag(){menu(`กระเป๋า · ${S.coin} เหรียญ · ปลา ${S.fish} ตัว`,[...CR.map((c,k)=>[`${c[1]} ${c[0]} × ${S.c[k]} (ลูกละ ${price(k)})`,S.c[k]?()=>{S.c[k]--;S.hp=Math.min(100,S.hp+20);say('กิน'+c[0]+' ฟื้นพลัง 20');done(bag)}:null]),[`ปุ๋ยเร่งโต × ${S.fert[0]} · ปุ๋ยผลดก × ${S.fert[1]}`],[S.spr?'💧 มีสปริงเกลอร์แล้ว':'💧 ยังไม่มีสปริงเกลอร์']])}
+function shop(kind){const again=()=>shop(kind),T={general:'ร้านเกษตร',furn:'ร้านเฟอร์นิเจอร์',veg:'ร้านอาหารและรับซื้อ'};let L=[];
+if(kind==='general')L=[[`ปุ๋ยเร่งโต โตเร็วขึ้น 50% (${FT[1][1]})`,()=>{if(pay(FT[1][1])){S.fert[0]++;S.sel=1;done(again)}}],[`ปุ๋ยผลดก ได้ 2 เท่า (${FT[2][1]})`,()=>{if(pay(FT[2][1])){S.fert[1]++;S.sel=2;done(again)}}],S.spr?['💧 สปริงเกลอร์ (มีแล้ว)']:['💧 สปริงเกลอร์ รดน้ำให้ตอนปลูก (300)',()=>{if(pay(300)){S.spr=1;done(again)}}],[`⚔️ อัปเกรดดาบ พลัง ${S.atk} (${S.atk*50})`,()=>{if(pay(S.atk*50)){S.atk++;done(again)}}]];
+if(kind==='veg')L=[[`ขายผลผลิตทั้งหมด (${total()} เหรียญ)`,()=>{S.coin+=total();S.c=S.c.map(()=>0);done(again)}],...[['🍞 ขนมปัง',8,30],['🍲 ซุปผัก',18,70],['🍰 เค้กสตรอว์เบอร์รี',35,100]].map(([n,c,hp])=>[`${n} ฟื้นพลัง ${hp} (${c})`,()=>{if(pay(c)){S.hp=Math.min(100,S.hp+hp);say('อร่อยมาก');done(again)}}])];
+if(kind==='furn')L=[['bed','เตียง',80],['chair','เก้าอี้',30],['table','โต๊ะ',50],['box','กระถางดอกไม้',20],['lamp','โคมไฟ',40]].map(([k,n,c])=>[`${n} ${S.furn.includes(k)?'(มีแล้ว)':c+' เหรียญ'}`,()=>{if(!S.furn.includes(k)&&pay(c)){S.furn.push(k);say('ส่งไปที่บ้านแล้ว');done(again)}}]);
+menu(`${T[kind]} · มี ${S.coin} เหรียญ`,L)}
+let fishing=false;
+function fish(){if(fishing)return;fishing=true;say('🎣 เหวี่ยงเบ็ดแล้ว รอสักครู่…');setTimeout(()=>{fishing=false;if(area!=='farm'||!near({x:1020,y:660},150))return say('เดินออกมาแล้ว ปลาหนีไป');const [n,v]=[['ปลานิล',6],['ปลาคาร์ป',12],['ปลาทอง',30],['รองเท้าเก่า',1]][Math.random()*4|0];S.coin+=v;if(v>1)S.fish++;gain(4);say(`ได้${n}! +${v} เหรียญ`);hud();save()},1800)}
+$('seedb').onclick=seeds;$('bag').onclick=bag;
+$('help').onclick=()=>menu('วิธีเล่น',[['1. กด “ทำ” ที่แปลง: พรวน → ปลูก → รดน้ำ → เก็บ'],['2. ขายที่ร้านอาหารริมทาง ขายดีตามฤดู ×1.5'],['3. ซื้อปุ๋ยและสปริงเกลอร์ที่ร้านเกษตร'],['4. ตกปลาที่บ่อน้ำในสวน'],['5. เข้าบ้านแล้วกด “ทำ” เพื่อนอน (เล่นคนเดียว)'],['6. กลางคืนระวังมอนสเตอร์ กด “ตี”']]);
 const jump=()=>{if(!h.z)h.vz=420};
 $('book').onclick=()=>{const b=$('shop');b.style.display='block';b.textContent='สมุดภาพ: หน้า ข้าง หลัง บน';const e=document.createElement('button');e.textContent='ปิด';e.onclick=()=>b.style.display='none';b.append(e);Object.keys(I).forEach(k=>{const row=document.createElement('div');row.style.cssText='display:flex;justify-content:space-around;align-items:flex-end;margin-top:12px';[0,1,2,3].forEach(v=>{const s=art(k,v),c=document.createElement('canvas');c.width=s.width;c.height=s.height;c.getContext('2d').drawImage(s,0,0);c.style.cssText=`position:static;width:${s.width*2}px;max-width:23%;image-rendering:pixelated`;row.append(c)});b.append(row)})};
 $('turn').onclick=()=>yaw+=Math.PI/2;
@@ -164,7 +179,7 @@ $('item').onpointerdown=()=>{held=(held+1)%4;$('item').textContent=HELD[held];sa
 function attack(){if(swing>0)return;if(held){held=0;$('item').textContent=HELD[0]}swing=.3;const f=foes.find(f=>near(f,110));if(!f)return;if(net)return netHit(f);f.hp-=S.atk;f.hit=.25;const d=Math.hypot(f.x-h.x,f.y-h.y)||1;f.x+=(f.x-h.x)/d*30;f.y+=(f.y-h.y)/d*30;
 if(f.hp>0)return say('โดน! เหลือพลัง '+f.hp);foes=foes.filter(a=>a!==f);S.coin+=5;say('ปราบได้ ได้ 5 เหรียญ');gain(12);quest(1);hud()}
 $('atk').onpointerdown=attack;addEventListener('keydown',e=>{if(e.repeat)return;if(e.code==='KeyJ')attack();if(e.code==='KeyQ')$('item').onpointerdown()});$('jump').onpointerdown=jump;
-[0,1].forEach(n=>$('s'+n).onclick=()=>{seed=n;$('s0').className=n?'':'on';$('s1').className=n?'on':''});
+
 $('fs').onclick=async()=>{const d=document,e=d.documentElement,no=()=>say('หน้านี้เปิดเต็มจอไม่ได้ ลองเปิดลิงก์เกมใน Safari');try{if(d.fullscreenElement||d.webkitFullscreenElement)await(d.exitFullscreen||d.webkitExitFullscreen).call(d);else{const f=e.requestFullscreen||e.webkitRequestFullscreen;f?await f.call(e):no()}}catch(_){no()}};
 const joy=$('joy');function stick(e){const r=joy.getBoundingClientRect();let a=(e.clientX-r.left-r.width/2)/34,b=(e.clientY-r.top-r.height/2)/34;const l=Math.max(1,Math.hypot(a,b));jx=a/l;jy=b/l;$('knob').style.transform=`translate(${jx*28}px,${jy*28}px)`}
 joy.onpointerdown=e=>{joy.setPointerCapture(e.pointerId);stick(e)};joy.onpointermove=e=>{if(joy.hasPointerCapture(e.pointerId))stick(e)};joy.onpointerup=joy.onpointercancel=()=>{jx=jy=0;$('knob').style.transform=''};
@@ -187,7 +202,7 @@ if((hurt-=dt)<0&&h.z<20&&foes.some(f=>near(f,45))){hurt=1;S.hp-=10;say('โด�
 const free=(a,b)=>h.z>40||!D.some(d=>d[5]&&Math.hypot(a-d[1],(b-d[2]+d[5]*.3)*2)<d[5]);
 travel(dt);if(trans)mx=my=0;walking=Math.hypot(mx,my)>.15&&!h.z;const B=AR[area].b,nx=Math.max(B[0],Math.min(B[1],h.x+mx/l*230*dt)),ny=Math.max(B[2],Math.min(B[3],h.y+my/l*230*dt));if(free(nx,h.y)||!free(h.x,h.y))h.x=nx;if(free(h.x,ny)||!free(h.x,h.y))h.y=ny;
 h.vz-=1300*dt;h.z=Math.max(0,h.z+h.vz*dt);if(!h.z)h.vz=0;
-if(!net)S.plots.forEach(p=>{if(p.s===2&&p.w&&p.g<1)p.g+=dt/(p.k?40:20)});
+if(!net)S.plots.forEach(p=>{if(p.s===2&&p.w&&p.g<1)p.g+=dt/CR[p.k][4]*(p.f===1?1.5:1)});
 if(!net&&area==='farm'&&night&&(spawn-=dt)<0&&foes.length<4){spawn=6;foes.push({x:Math.random()<.5?60:1140,y:300+Math.random()*700,g:Math.random()<.5,hp:3})}
 if(!net&&!night)foes=[];
 if(!net)foes.forEach(f=>{const d=Math.hypot(570-f.x,686-f.y);if(d>20){f.x+=(570-f.x)/d*35*dt;f.y+=(686-f.y)/d*35*dt}if(!f.g)S.plots.forEach((p,i)=>{if(p.s===2&&Math.hypot(P(i).x-f.x,P(i).y-f.y)<35){p.s=1;p.w=0;say('สไลม์กินพืช! เดินไปกด “ตี” เพื่อไล่')}})});
@@ -204,7 +219,13 @@ const ht=[0,1,2,3].map(v=>texOf(hero(v,'#c4483c'))),heroB=board(ht[0],1.4,1.4),k
 const box=(w,hh,d,c,a,b,e)=>{const m=new V.Mesh(new V.BoxGeometry(w,hh,d),new V.MeshLambertMaterial({color:c}));m.position.set(a,b,e);m.castShadow=m.receiveShadow=true;sc.add(m)};
 const kt=[0,1,2,3].map(v=>texOf(hero(v,'#7a4fa3')));
 const mt=[0,1].map(g=>[0,1,2,3].map(v=>paint(()=>{if(g)E('#3b2a66',64,64,v===1?28:36,54);else E('#4fd892',64,96,v===1?42:50,32);const c=g?'#ff4d6d':'#123',y=g?52:90;if(v===0){E(c,48,y,6,9);E(c,80,y,6,9)}if(v===1)E(c,84,y,6,9);if(v===2)E(g?'#54408c':'#35b877',64,y,16,12)})));
-const ct=[[3,'#3f9a32'],[0,0],[1,0]].map((_,n)=>paint(()=>{if(n===2){E('#e0701c',44,92,26,30);E('#e0701c',84,92,26,30);E('#f58a2a',64,92,28,33);E('#3f8a32',64,54,7,14)}else{E('#3f9a32',44,70,13,30);E('#62c648',64,56,13,36);E('#3f9a32',86,74,13,28);if(n===1){x.fillStyle='#f08028';x.beginPath();x.moveTo(40,90);x.lineTo(88,90);x.lineTo(64,128);x.fill()}}}));
+const ct=[null,...CR].map((c,n)=>paint(()=>{const leaf=(a,b,w,q)=>E('#3f9a32',a,b,w,q),k=n-1;
+if(n===0){leaf(44,100,18,10);leaf(84,98,18,10);leaf(64,108,6,18);return}
+if(k===0){leaf(44,60,13,28);E('#62c648',64,46,13,34);leaf(86,66,13,26);x.fillStyle=c[8];x.beginPath();x.moveTo(36,82);x.lineTo(92,82);x.lineTo(64,128);x.fill()}
+else if(k===1){E('#e0701c',44,96,26,28);E('#e0701c',84,96,26,28);E(c[8],64,96,28,31);leaf(64,58,7,14)}
+else if(k===2||k===3){E('#2f8a2c',64,80,46,40);E('#62c648',50,62,22,16);[[40,92],[72,70],[90,98],[60,108]].forEach(([a,b])=>E(c[8],a,b,11,k===2?14:11))}
+else if(k===4){leaf(64,76,9,52);leaf(40,88,8,34);leaf(88,88,8,34);E(c[8],50,62,11,24);E(c[8],80,74,11,24)}
+else{leaf(64,92,6,36);leaf(46,104,18,8);leaf(82,96,18,8);[[0,-18],[18,0],[0,18],[-18,0]].forEach(([a,b])=>E(c[8],64+a,44+b,k===5?13:18,k===5?13:18));E(k===5?'#ffc21a':'#8a1830',64,44,13,13)}}));
 const crops=S.plots.map((_,i)=>{const b=board(ct[0],.9,.9);b.position.set(X(P(i).x),0,Z(P(i).y));return b});
 const ft=[paint(()=>{E('#4fd892',64,96,50,32);E('#123',48,90,5,8);E('#123',80,90,5,8)}),paint(()=>{E('#3b2a66',64,64,36,54);E('#ff4d6d',50,52,7,10);E('#ff4d6d',78,52,7,10)})];
 const fm=new Map();
@@ -296,7 +317,7 @@ const gmap=texOf(gc2),addM={map:gmap,transparent:true,blending:V.AdditiveBlendin
 const lampAt=D.filter(d=>d[0]==='lamp'&&!d[6]).map(d=>{const x=X(d[1]),z=Z(d[2]),y=d[3]/80*1.15,s=new V.Sprite(halo);s.position.set(x,y,z);s.scale.set(1.8,1.8,1);const p=new V.Mesh(new V.PlaneGeometry(3.6,3.6),pool);p.rotation.x=-Math.PI/2;p.position.set(x,.09,z);sc.add(s,p);return{x,y,z}});
 function glow(night){halo.opacity=(night?1:.55)+Math.sin(now*7)*.05;pool.opacity=night?.75:.18;const hx=X(h.x),hz=Z(h.y),near4=[...lampAt].sort((a,b)=>Math.hypot(a.x-hx,a.z-hz)-Math.hypot(b.x-hx,b.z-hz));lamps.forEach((l,i)=>{const a=near4[i];l.position.set(a.x,a.y,a.z+.2);l.distance=7;l.intensity=area==='house'?0:night?2.2:.7})}
 function drawGround(){x.fillStyle=['#86cc4c','#93c846','#b9b04a','#cfe0d8'][Math.floor((S.day-1)/28)%4];x.fillRect(0,0,1200,1100);x.fillStyle=x.createPattern(grassTile,'repeat');x.fillRect(0,0,1200,1100);x.fillStyle='#d9b57a';x.fillRect(570,385,60,135);x.fillRect(560,850,80,250);E('#3d9bd1',1020,660,75,45);x.strokeStyle='#ffffff99';x.lineWidth=3;for(let i=0;i<3;i++){const r=(now*18+i*22)%66;x.beginPath();x.ellipse(1020,660,r,r*.6,0,0,7);x.stroke()}
-S.plots.forEach((p,i)=>{const q=P(i);x.fillStyle=!p.s?'#6fae3e':p.w?'#6b4026':'#a86c3c';x.fillRect(q.x-37,q.y-37,74,74);x.fillStyle='#ffffff30';x.fillRect(q.x-37,q.y-37,74,6);x.fillRect(q.x-37,q.y-37,6,74);x.fillStyle='#00000045';x.fillRect(q.x-37,q.y+31,74,6);x.fillRect(q.x+31,q.y-37,6,74);if(p.s){x.fillStyle='#0003';for(let j=0;j<3;j++)x.fillRect(q.x-32,q.y-22+j*22,64,6)}});gt.needsUpdate=true}
+S.plots.forEach((p,i)=>{const q=P(i);x.fillStyle=!p.s?'#6fae3e':p.w?'#6b4026':'#a86c3c';x.fillRect(q.x-37,q.y-37,74,74);x.fillStyle='#ffffff30';x.fillRect(q.x-37,q.y-37,74,6);x.fillRect(q.x-37,q.y-37,6,74);x.fillStyle='#00000045';x.fillRect(q.x-37,q.y+31,74,6);x.fillRect(q.x+31,q.y-37,6,74);if(p.s===2&&p.f){x.fillStyle=p.f===1?'#6ad0ff':'#ffd23c';[[-26,-26],[20,-22],[-22,22],[24,20]].forEach(([a,b])=>x.fillRect(q.x+a,q.y+b,7,7))}if(p.s){x.fillStyle='#0003';for(let j=0;j<3;j++)x.fillRect(q.x-32,q.y-22+j*22,64,6)}});gt.needsUpdate=true}
 function render(night,dt){if((gtime+=dt)>.1){gtime=0;drawGround()}
 sc.background.lerp(night?dark:S.t>.45?dusk:day,dt);sun.intensity+=((night?.2:1)-sun.intensity)*dt;hemi.intensity=night?.3:.6;const a=night?.5:S.t/.6*2-1;sun.position.set(-a*9,9,5);lamps.forEach(l=>l.intensity=night?1.8:0);
 const face=o=>o.rotation.y=yaw;
@@ -317,7 +338,7 @@ hud();requestAnimationFrame(loop);
 // บันทึกถาวร: ในเครื่อง + ฐานข้อมูลส่วนตัวของผู้เล่น + รหัสสำรอง
 const t0=S.saved||0;let cloud=null,busy=false,cloudState='บันทึกไว้ในเครื่องนี้';
 const valid=v=>v&&Array.isArray(v.plots)&&Array.isArray(v.c)&&typeof v.coin==='number';
-function apply(v){Object.assign(S,v);S.furn=S.furn||[];while(S.plots.length<20)S.plots.push({s:0,k:0,g:0,w:0});hud()}
+function apply(v){Object.assign(S,v);S.furn=S.furn||[];fix();while(S.plots.length<20)S.plots.push({s:0,k:0,g:0,w:0});hud()}
 async function push(){if(!cloud||busy)return;busy=true;try{save();await cloud.set({saved:S.saved,json:JSON.stringify(S)});cloudState='บันทึกออนไลน์ล่าสุด '+new Date().toLocaleTimeString('th-TH')}catch(e){cloudState='บันทึกออนไลน์ไม่สำเร็จ ข้อมูลยังอยู่ในเครื่อง'}busy=false}
 (async()=>{try{if(!window.claude)return;const db=await window.claude.use('db'),user=await window.claude.use('user');if(!db||!user)return;const ref=db.doc('data/users/'+await user.id()+'/farm'),snap=await ref.get();
 if(snap.exists){const d=snap.data(),v=JSON.parse(d.json);if(valid(v)&&d.saved>t0){apply(v);say('โหลดข้อมูลที่บันทึกออนไลน์แล้ว')}}else if(snap.metadata&&snap.metadata.fromCache)return;
@@ -366,12 +387,12 @@ yaw-=dz(gp.axes[2])*.04;tilt=Math.max(-.5,Math.min(1.45,tilt+dz(gp.axes[3])*.02)
 const netFoes=new Map(),tx=m=>{if(sock&&sock.readyState===1)sock.send(JSON.stringify(m))};
 function sync(w){net=true;S.t=w.t;S.day=w.day;S.plots=w.plots;const list=w.foes.map(n=>{let f=netFoes.get(n.id);if(!f){f={...n};netFoes.set(n.id,f)}else{if(n.hp<f.hp)f.hit=.25;Object.assign(f,n)}return f});
 [...netFoes.keys()].forEach(id=>{if(!w.foes.some(n=>n.id===id))netFoes.delete(id)});foes=area==='farm'?list:[]}
-function netAct(i){const p=S.plots[i],pay=S.coin>=[4,10][seed];if(p.s===1&&!pay)return say('เหรียญไม่พอ ลองขายผลผลิตก่อน');tx({t:'act',i,k:seed,pay})}
+function netAct(i){const p=S.plots[i],pay=S.coin>=CR[seed][2];if(p.s===1&&!pay)return say('เหรียญไม่พอ ลองขายผลผลิตก่อน');tx({t:'act',i,k:seed,pay,f:S.sel&&S.fert[S.sel-1]>0?S.sel:0,spr:!!S.spr})}
 function netHit(f){tx({t:'hit',id:f.id,atk:S.atk})}
-function got(m){if(m.what==='plant')S.coin-=[4,10][m.k];if(m.what==='harvest'){S.c[m.k]++;gain(8);quest(0);say('เก็บเกี่ยวแล้ว')}if(m.what==='kill'){S.coin+=5;gain(12);quest(1);say('ปราบได้ ได้ 5 เหรียญ')}hud();save()}
+function got(m){if(m.what==='plant'){S.coin-=CR[m.k][2];if(m.f)S.fert[m.f-1]=Math.max(0,S.fert[m.f-1]-1)}if(m.what==='harvest'){S.c[m.k]+=m.n;gain(8);quest(0);say('เก็บเกี่ยวแล้ว')}if(m.what==='kill'){S.coin+=5;gain(12);quest(1);say('ปราบได้ ได้ 5 เหรียญ')}hud();save()}
 // ---- ป้ายบอกว่าใครปลูกอะไรช่องไหน ----
 const owners=[];
-function plotTags(){for(let i=0;i<20;i++){const p=S.plots[i],label=net&&p.s===2&&p.by?(p.k?'🎃 ':'🥕 ')+p.by:'';let o=owners[i];if((o?o.label:'')!==label){if(o){sc.remove(o.s);o.s.material.map.dispose();o.s.material.dispose()}o=owners[i]=null;if(label){const s=nameTag(label);s.scale.set(1.1,.21,1);s.position.set(X(P(i).x),1.05+(i%2)*.18,Z(P(i).y));o=owners[i]={label,s}}}if(o)o.s.visible=area==='farm'}}
+function plotTags(){for(let i=0;i<20;i++){const p=S.plots[i],label=net&&p.s===2&&p.by?CR[p.k][1]+' '+p.by:'';let o=owners[i];if((o?o.label:'')!==label){if(o){sc.remove(o.s);o.s.material.map.dispose();o.s.material.dispose()}o=owners[i]=null;if(label){const s=nameTag(label);s.scale.set(1.1,.21,1);s.position.set(X(P(i).x),1.05+(i%2)*.18,Z(P(i).y));o=owners[i]={label,s}}}if(o)o.s.visible=area==='farm'}}
 function peers(up){plotTags();const q=((Math.round(yaw/(Math.PI/2))%4)+4)%4;others.forEach(o=>{const p=o.p;o.x+=(p.x-o.x)*.2;o.y+=(p.y-o.y)*.2;const show=p.area===area&&area!=='house';o.b.visible=o.tag.visible=show;if(!show)return;
 // ทิศที่เพื่อนหัน เทียบกับมุมกล้องของเรา
 const d=((Math.round((p.a-yaw)/(Math.PI/2))%4)+4)%4,v=up?3:d===3?1:d;
